@@ -1,0 +1,247 @@
+import { requireNativeModule } from "expo";
+import * as Splash from "expo-splash-screen";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator, Alert, AppState, BackHandler, DeviceEventEmitter, Image, Linking, Modal,
+  Pressable, ScrollView, StatusBar, StyleSheet, Text, View,
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+
+const api = requireNativeModule<{
+  request(action:string):Promise<string>;
+  resetPhone():boolean;
+}>("TokensSession");
+const site = "https://22372-tokens.y5.s1dev.ru";
+type Reply = {
+  status?:number; saved?:boolean; code?:string; ttl?:number; pending?:boolean;
+  account?:string; company?:string; balance?:number; perRequest?:number; tokens?:number;
+  suffix?:string; expires?:number; revoked?:boolean;
+};
+type Screen = "checking"|"start"|"code"|"profile"|"offline"|"revoked"|"workspace";
+async function request(action:string):Promise<Reply> {
+  try {return JSON.parse(await api.request(action));} catch {return {status:503};}
+}
+function open(path:string) {
+  void Linking.openURL(site+path).catch(()=>Alert.alert("Не удалось открыть браузер",site));
+}
+function error(status?:number){
+  if (status===409) return "Достигнут лимит ключей. Отзовите старый ключ в кабинете.";
+  if (status===410) return "Код истёк. Запросите новый.";
+  if (status===429) return "Слишком много попыток. Попробуйте позже.";
+  return "Нет связи с Tokens. Проверьте подключение и повторите попытку.";
+}
+function Action({label,run,first=false,disabled=false}:{label:string;run:()=>void;first?:boolean;disabled?:boolean}){
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={run}
+    style={({pressed})=>[s.action,first&&s.main,(pressed||disabled)&&s.pressed]}>
+    <Text style={[s.actionText,first&&s.dark]}>{label}</Text>
+  </Pressable>;
+}
+function Note({children}:{children:React.ReactNode}){return <Text style={s.note}>{children}</Text>;}
+
+export default function Tokens(){
+  const [view,setView]=useState<Screen>("checking");
+  const [account,setAccount]=useState<Reply|null>(null);
+  const [challenge,setChallenge]=useState({code:"",end:0,register:false});
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [workspace,setWorkspace]=useState(false);
+  const [remaining,setRemaining]=useState(0);
+  const current=useRef<Screen>("checking");
+  const seq=useRef(0);
+  const locked=useRef(false);
+  const mounted=useRef(false);
+  const appReady=useRef(false);
+
+  function show(next:Screen,msg=""){
+    current.current=next;
+    setView(next);setMessage(msg);
+  }
+  async function check(target:"profile"|"workspace"){
+    if(locked.current)return;
+    const id=++seq.current;
+    const result=await request("account");
+    if (seq.current!==id||!mounted.current)return;
+    if(result.status===401||result.status===403) {
+      setAccount(null);setWorkspace(false);
+      show("revoked");return;
+    }
+    if(!result.account||!Number.isSafeInteger(result.balance)||!result.perRequest){
+      show("offline",error(result.status));return;
+    }
+    setAccount(result);
+    if(target==="workspace"){
+      appReady.current=true;setWorkspace(true);
+    }
+    show(target);
+  }
+
+  useEffect(()=>{
+    mounted.current=true;
+    void Splash.hideAsync().catch(()=>{});
+    void request("stored").then(r=>{
+      if(!mounted.current)return;
+      if(r.saved)void check("workspace");
+      else if(r.status)show("offline",error(r.status));
+      else show("start");
+    });
+    function recheck(){
+      if(AppState.currentState!=="active")return;
+      const page=current.current;
+      if(page==="workspace"||page==="profile")void check(page);
+    }
+    const timer=setInterval(recheck,60000);
+    const foreground=AppState.addEventListener("change",state=>{if(state==="active")recheck()});
+    const profile=DeviceEventEmitter.addListener("tokens:profile",()=>{
+      if(current.current==="workspace"){
+        show("profile");void check("profile");
+      }
+    });
+    return ()=>{mounted.current=false;clearInterval(timer);foreground.remove();profile.remove();};
+  },[]);
+
+  async function begin(register:boolean){
+    if(locked.current)return;
+    locked.current=true;setBusy(true);setMessage("");
+    const r=await request("start");
+    locked.current=false;setBusy(false);
+    if(!r.code){show("start",error(r.status));return;}
+    setChallenge({code:r.code,register,end:Date.now()+(r.ttl??600)*1000});
+    setRemaining(r.ttl??600);show("code");
+  }
+
+  useEffect(()=>{
+    if(view!=="code")return;
+    let active=true;
+    let poll:ReturnType<typeof setTimeout>;
+    const id=++seq.current;
+    const clock=setInterval(()=>setRemaining(Math.max(0,Math.ceil((challenge.end-Date.now())/1000))),1000);
+    async function redeem(){
+      if(!active||id!==seq.current)return;
+      if(Date.now()>challenge.end){show("start",error(410));return;}
+      if(AppState.currentState==="active"){
+        const r=await request("redeem");
+        if(!active||id!==seq.current)return;
+        if(r.saved){show("checking");await check("profile");return;}
+        if(r.status && [409,410,429].includes(r.status)){show("start",error(r.status));return;}
+        setMessage(r.pending?"":error(r.status));
+      }
+      poll=setTimeout(redeem,5000);
+    }
+    poll=setTimeout(redeem,2000);
+    return ()=>{active=false;clearTimeout(poll);clearInterval(clock);};
+  },[view,challenge]);
+
+  async function cancel(){
+    seq.current++;
+    show("checking");
+    const result=await request("cancel");
+    if(result.saved)await check("profile");else show("start");
+  }
+  function enter(){
+    appReady.current=true;setWorkspace(true);show("workspace");
+  }
+  function reset(){
+    Alert.alert("Отключить этот телефон?",
+      "Будут удалены подключения к ПК, черновики, локальные файлы и настройки Tokens на этом телефоне. Проекты на ПК сохранятся. Сеанс ПК можно отозвать в Sharing & access.",
+      [{text:"Отмена",style:"cancel"},{text:"Отключить",style:"destructive",onPress:async()=>{
+        locked.current=true;seq.current++;setBusy(true);
+        const r=await request("logout");
+        locked.current=false;setBusy(false);
+        if(r.revoked||r.status===401||r.status===403){
+          if(!api.resetPhone())show("revoked","Очистите хранилище Tokens Code в настройках Android.");
+        } else setMessage("Не удалось отозвать ключ. Повторите выход при наличии сети.");
+      }}]);
+  }
+
+  const accountPanel=(
+    <SafeAreaProvider>
+      <SafeAreaView style={s.safe}>
+        <StatusBar barStyle="light-content" backgroundColor="#0b1718"/>
+        <ScrollView contentContainerStyle={s.body}>
+          <View style={s.brand}>
+            <Image source={require("./assets/tokens.png")} style={s.logo}/>
+            <Text style={s.word}>Tokens Code</Text>
+          </View>
+          {view==="checking"&&<ActivityIndicator color="#adffcb" size="large" style={s.wait}/>}
+          {view==="start"&&<>
+            <Text style={s.heading}>Работайте с проектами на вашем ПК</Text>
+            <Note>Общайтесь с агентами, проверяйте изменения в коде и открывайте терминал с телефона.</Note>
+            <Action first label="Войти в Tokens   →" run={()=>begin(false)} disabled={busy}/>
+            <Action label="Создать аккаунт" run={()=>begin(true)} disabled={busy}/>
+            <Note>Если компания уже создала вам аккаунт, войдите под ним. При первой привязке доступны 12 000 тестовых токенов.</Note>
+          </>}
+          {view==="code"&&<>
+            <Text style={s.heading}>Подтвердите вход</Text>
+            <Note>Запомните код, введите его в браузере на сайте Tokens и вернитесь в приложение.</Note>
+            <View style={s.card}>
+              <Text style={s.pin}>{challenge.code}</Text>
+              <Text style={s.time}>Осталось {Math.floor(remaining/60)}:{String(remaining%60).padStart(2,"0")}</Text>
+            </View>
+            <Action first label={challenge.register?"Регистрация в браузере   ↗":"Войти в браузере   ↗"}
+              run={()=>open("/user/"+(challenge.register?"register":"login")+"?destination=/tokens/connect")}/>
+            <Action label="Я уже вошёл на сайт" run={()=>open("/tokens/connect")}/>
+            <Action label="Отмена" run={cancel}/>
+            <Note>{site}{"\n"}Никому не сообщайте код.</Note>
+          </>}
+          {view==="profile"&&account&&<>
+            <Text style={s.heading}>{account.account}</Text>
+            <Note>{account.company||"Личный аккаунт"}   ·   Android</Note>
+            <View style={s.card}>
+              <Text style={s.info}>Тестовый баланс</Text>
+              <Text style={s.amount}>{((account.balance??0)/1000000).toFixed(4)} $</Text>
+              <Text style={s.info}>{Math.floor((account.balance??0)/(account.perRequest||1))} × {account.tokens} токенов без генерации</Text>
+            </View>
+            <Action first label={workspace?"Вернуться к проектам   →":"Открыть проекты   →"} run={enter}/>
+            {!workspace&&<Note>Добавьте компьютер в разделе Environments. Отсканируйте одноразовый QR-код из Sharing & access на вашем ПК.</Note>}
+            <Action label="Пакеты и заказы   ↗" run={()=>open("/angular#billing")}/>
+            <Action label="Журнал запросов   ↗" run={()=>open("/angular#logs")}/>
+            <Action label="Ключи устройств   ↗" run={()=>open("/angular#keys")}/>
+            <Action label="Обновить баланс" run={()=>check("profile")}/>
+            <Action label="Выйти из аккаунта" run={reset} disabled={busy}/>
+            <Note>Ключ Android ••••{account.suffix}. Для генерации настройте провайдера на ПК.</Note>
+          </>}
+          {view==="offline"&&<>
+            <Text style={s.heading}>Проверка доступа</Text>
+            <Note>Для проверки аккаунта требуется связь с Tokens. Настройки компьютеров сохранены.</Note>
+            <Action first label="Повторить" run={()=>check(appReady.current?"workspace":"profile")}/>
+          </>}
+          {view==="revoked"&&<>
+            <Text style={s.heading}>Доступ завершён</Text>
+            <Note>Срок ключа истёк или он отозван. Отключите телефон перед входом в другой аккаунт.</Note>
+            <Action first label="Отключить телефон" run={reset} disabled={busy}/>
+          </>}
+          {!!message&&<Text style={s.alert}>{message}</Text>}
+        </ScrollView>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+  if(!workspace)return accountPanel;
+  // Importing the workspace starts saved PC sessions. Keep that behind the Drupal check.
+  const NativeWorkspace = require("./workspace").default;
+  return <>
+    <NativeWorkspace/>
+    <Modal visible={view!=="workspace"} animationType="none" onRequestClose={()=>{
+      if(view==="profile")enter();else BackHandler.exitApp();
+    }}>{accountPanel}</Modal>
+  </>;
+}
+
+const s=StyleSheet.create({
+  safe:{flex:1,backgroundColor:"#0b1718"},
+  body:{padding:24,width:"100%",maxWidth:540,alignSelf:"center",paddingBottom:40},
+  brand:{flexDirection:"row",alignItems:"center",gap:10,marginBottom:34},
+  logo:{width:42,height:42,borderRadius:12},
+  word:{fontSize:21,fontWeight:"700",color:"#f2fdf6",letterSpacing:-.7},
+  heading:{fontSize:32,lineHeight:38,fontWeight:"700",letterSpacing:-.7,color:"#f3faf6"},
+  note:{marginTop:12,marginBottom:10,fontSize:16,lineHeight:23,color:"#acc1b9"},
+  card:{padding:19,borderRadius:18,backgroundColor:"#192d2c",marginTop:16},
+  info:{color:"#b9cdc8",fontSize:15,lineHeight:22},
+  amount:{color:"#adffcb",fontSize:32,fontWeight:"600",marginVertical:6},
+  pin:{textAlign:"center",fontFamily:"monospace",fontSize:30,fontWeight:"700",color:"#adffcb",letterSpacing:2},
+  time:{textAlign:"center",color:"#b9cdc8",marginTop:8,fontSize:15},
+  action:{minHeight:54,borderRadius:15,backgroundColor:"#203434",justifyContent:"center",padding:14,marginTop:10},
+  actionText:{color:"#f4fbf7",fontSize:16,fontWeight:"600",textAlign:"center"},
+  main:{marginTop:25,backgroundColor:"#adffcb"},
+  pressed:{opacity:.64},dark:{color:"#0b1718"},alert:{color:"#ffd3a0",marginTop:17,lineHeight:23,fontSize:16},
+  wait:{marginTop:80}
+});

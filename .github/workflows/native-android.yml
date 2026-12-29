@@ -1,0 +1,67 @@
+name: Tokens native Android
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_NO_DOTENV: "1"
+      EXPO_NO_GIT_STATUS: "1"
+      APP_VARIANT: production
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      NODE_OPTIONS: --max-old-space-size=5400
+      GRADLE_OPTS: -Dorg.gradle.workers.max=3 -Dorg.gradle.caching=true
+      CMAKE_BUILD_PARALLEL_LEVEL: "3"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/package.json
+            apps/mobile/modules/**/build.gradle
+      - name: Prepare Tokens Android
+        run: |
+          node tokens/native/prepare.mjs
+          cd apps/mobile
+          vp exec expo prebuild --platform android --no-install
+          cd android
+          sed -i '/signingConfig signingConfigs.debug/d' app/build.gradle
+          grep -q 'studio.synapse.tokenscode' app/build.gradle
+          grep -q '1002000' app/build.gradle
+          df -h .
+      - name: Compile native client
+        working-directory: apps/mobile/android
+        env:
+          NODE_ENV: production
+        run: |
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --max-workers=3 --no-daemon --build-cache --console=plain
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          unzip -Z1 "$apk" > /tmp/contents
+          grep -q '^lib/arm64-v8a/libreactnative.so' /tmp/contents
+          grep -q '^lib/x86_64/libreactnative.so' /tmp/contents
+          sha256sum "$apk" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tokens-native-unsigned
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
