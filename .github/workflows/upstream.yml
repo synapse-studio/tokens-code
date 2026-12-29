@@ -1,0 +1,33 @@
+name: Check upstream releases
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare release history and default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="$(gh api "repos/$GITHUB_REPOSITORY/contents/tokens/UPSTREAM?ref=$GITHUB_SHA" --jq .content | base64 -d | tr -d '\r\n')"
+          [[ "$base" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          repo=pingdotgg/t3code
+          latest=$(gh api repos/$repo/releases/latest --jq .tag_name)
+          branch=$(gh api repos/$repo --jq .default_branch)
+          tip=$(gh api repos/$repo/commits/$branch --jq .sha)
+          {
+            echo "## Current $base · Stable $latest"
+            echo "[All source changes since $base](https://github.com/$repo/compare/$base...$tip)"
+            echo
+            gh api "repos/$repo/releases?per_page=100" --paginate --jq '.[] | select(.draft==false) | [.tag_name,.html_url,.prerelease]|@tsv' |
+              awk -v stop="$base" '$1==stop{found=1} !found {print "- ["$1"]("$2") "($3=="true"?"preview":"stable")} END{if(!found) exit 1}'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$latest" != "$base" ]]; then
+            echo "::error::New stable release $latest. Review the summary and run tokens/sync.ps1"
+            exit 1
+          fi

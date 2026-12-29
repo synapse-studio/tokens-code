@@ -45,6 +45,8 @@ jobs:
           $file = Get-Item release/Tokens-Code-*-x64.exe
           if ($file.Length -lt 100000000) {throw "Missing Windows build"}
           Get-FileHash $file.FullName | Format-List
+      - name: Launch packaged account UI
+        run: ./tokens/smoke.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: tokens-windows-x64

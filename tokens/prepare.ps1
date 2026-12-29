@@ -9,6 +9,7 @@ function Update-Source([string]$Path, [string]$Find, [string]$Replacement) {
 }
 $app = 'apps/desktop/src/app'
 Update-Source "$app/DesktopApp.ts" 'yield* logStartupInfo("app ready");' 'yield* Effect.promise(() => (globalThis as typeof globalThis & {tokensLogin: () => Promise<void>}).tokensLogin());'
+Update-Source "$app/DesktopLegacyLocalStorage.ts" 'const V1_PROFILE_NAMES = ["T3 Code (Alpha)", "t3code"];' 'const V1_PROFILE_NAMES: string[] = [];'
 Update-Source "$app/DesktopUserData.ts" '"t3code-v2"' '"tokens-code-profile"'
 Update-Source "$app/DesktopUserData.ts" '"t3code", "Local State"' '"tokens-code-legacy", "Local State"'
 Update-Source "$app/DesktopEnvironment.ts" 'com.t3tools.t3code' 'studio.synapse.tokenscode'
@@ -20,6 +21,9 @@ Update-Source 'apps/web/src/components/sidebar/SidebarChrome.tsx' '{"Code"}' '{"
 Update-Source 'apps/web/src/components/sidebar/SidebarChrome.tsx' 'aria-label="T3"' 'aria-label="Tokens"'
 Update-Source 'apps/web/src/components/T3Wordmark.tsx' 'viewBox="15.5309 37 94.3941 56.96"' 'viewBox="0 0 42 42"'
 Update-Source 'apps/web/src/components/T3Wordmark.tsx' '<path d={T3_WORDMARK_PATH} fill="currentColor" />' '<path d="M17 11 7 21l10 10M25 11l10 10-10 10" fill="none" stroke="currentColor" strokeWidth="4"/>'
+# The native Windows packager emits more loose files than the upstream Linux cross-build.
+# Keep the size guard finite, and retain every sidecar, executable and native module test.
+Update-Source 'scripts/build-desktop-artifact.ts' 'WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 90;' 'WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 400;'
 Update-Source 'scripts/build-desktop-artifact.ts' 'com.t3tools.t3code' 'studio.synapse.tokenscode'
 Update-Source 'scripts/build-desktop-artifact.ts' 'name: "t3code",' 'name: "tokens-code",'
 Update-Source 'scripts/build-desktop-artifact.ts' 'homepage: "https://t3.codes"' 'homepage: "https://github.com/synapse-studio/tokens-code"'
