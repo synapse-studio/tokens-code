@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
-    paths: ['tokens/**', '.github/workflows/windows.yml']
+    paths: ["tokens/**", ".github/workflows/windows.yml"]
 permissions:
   contents: read
 jobs:

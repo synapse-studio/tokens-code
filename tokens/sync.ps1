@@ -29,13 +29,13 @@ if (!$prior) {
   Invoke-SourceGit fetch --no-tags --depth=1 $upstream "refs/tags/${old}:refs/tags/$old"
   $prior = Invoke-SourceGit rev-parse "refs/tags/$old^{commit}"
 }
-$custom = @(Invoke-SourceGit diff --name-only $prior $head | Where-Object {$_ -notmatch '^(\.github/(upstream-)?workflows/|tokens/|README\.md$)'})
+$custom = @(Invoke-SourceGit diff --name-only $prior $head | Where-Object {$_ -notmatch '^(\.github/(upstream-)?workflows/|tokens/|README\.md$|knip\.jsonc$)'})
 if ($custom.Count) {throw "Move local work under tokens/ first: $custom"}
 foreach ($p in @('tokens','.github/upstream-workflows')) {
-  if (Invoke-SourceGit ls-tree $target -- $p) {throw "Upstream now owns $p. Review before merging"}
+  if (Invoke-SourceGit ls-tree $target '--' $p) {throw "Upstream now owns $p. Review before merging"}
 }
 Invoke-SourceGit diff --shortstat $prior $target
-Invoke-SourceGit diff --stat $prior $target -- apps/desktop/src/app/DesktopApp.ts apps/desktop/src/preload.ts scripts/build-desktop-artifact.ts apps/web/src/components/sidebar/SidebarChrome.tsx .github/workflows/release-desktop.yml
+Invoke-SourceGit diff --stat $prior $target '--' apps/desktop/src/app/DesktopApp.ts apps/desktop/src/preload.ts scripts/build-desktop-artifact.ts apps/web/src/components/sidebar/SidebarChrome.tsx .github/workflows/release-desktop.yml
 Write-Host "https://github.com/pingdotgg/t3code/compare/$old...$Tag"
 Write-Host "Target $target"
 if (!$Apply) { Write-Host "Review changes, then run ./tokens/sync.ps1 -Tag $Tag -Apply"; return }
@@ -43,10 +43,15 @@ $index = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
 try {
   $env:GIT_INDEX_FILE=$index
   Invoke-SourceGit read-tree $target
-  Invoke-SourceGit restore --source=HEAD --staged -- .github/workflows
+  # Carry only the extra workflow search path. Reject upstream conflicts.
+  Invoke-SourceGit diff "--output=$index.patch" $prior $head '--' knip.jsonc
+  if ((Get-Item -LiteralPath "$index.patch").Length) {
+    Invoke-SourceGit apply --cached "$index.patch"
+  }
+  Invoke-SourceGit restore --source=HEAD --staged '--' .github/workflows
   Invoke-SourceGit read-tree --prefix=.github/upstream-workflows/ "${target}:.github/workflows"
   Invoke-SourceGit read-tree --prefix=tokens/ 'HEAD:tokens'
-  Invoke-SourceGit restore --source=HEAD --staged -- README.md
+  Invoke-SourceGit restore --source=HEAD --staged '--' README.md
   foreach ($entry in @('UPSTREAM','VERSION')) {
     $value = if ($entry -eq 'UPSTREAM') {$Tag} else {$Tag.Substring(1)}
     $blob = ($value | git hash-object -w --stdin)
@@ -58,6 +63,7 @@ try {
 }
 finally {
   Remove-Item Env:GIT_INDEX_FILE
+  if (Test-Path -LiteralPath "$index.patch") {Remove-Item -LiteralPath "$index.patch"}
   if (Test-Path -LiteralPath $index) {Remove-Item -LiteralPath $index}
 }
 if ((Invoke-SourceGit rev-parse HEAD) -ne $head -or (Invoke-SourceGit status --porcelain)) {

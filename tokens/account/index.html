@@ -1,44 +1,82 @@
 <!doctype html>
-<html lang="ru"><head>
-<meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Tokens Code</title><link rel="stylesheet" href="account.css">
-<script defer src="account.js"></script>
-</head>
-<body>
-<header><svg viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="12" fill="#adffcb"/><path d="M17 11 7 21l10 10M25 11l10 10-10 10" fill="none" stroke="#12292a" stroke-width="4"/></svg>Tokens Code <small>Windows</small></header>
-<main>
-<section id="welcome">
-<span class="tag">Личный кабинет</span>
-<h1>Войдите в своё<br>рабочее пространство</h1>
-<p>Для входа понадобится аккаунт Tokens. Если вам выдали корпоративный доступ, используйте его.</p>
-<button data-do="login" class="primary">Войти через браузер <i>↗</i></button>
-<button data-do="register">Создать аккаунт <i>↗</i></button>
-<p class="hint">При первом подключении начислим 12 000 тестовых токенов. Генерация в тариф пока не входит.</p>
-</section>
-<section id="pending" hidden>
-<span class="tag">Вход в браузере</span>
-<h1>Подтвердите вход</h1>
-<p>Введите этот код на сайте Tokens после входа или регистрации. Вернитесь сюда, когда подтвердите подключение.</p>
-<strong id="code"></strong><p id="timer"></p>
-<button data-do="connect" class="primary">Открыть страницу ещё раз <i>↗</i></button>
-<button data-do="cancel">Отменить</button>
-</section>
-<section id="profile" hidden>
-<span class="tag" id="company"></span>
-<h1 id="name"></h1>
-<div class="card">
-<span>Тестовый баланс</span>
-<b id="balance"></b>
-<div id="remaining"></div>
-</div>
-<button data-do="open" class="primary" id="open">Открыть редактор <i>→</i></button>
-<div class="row"><button data-do="test">Тест · 1 200 токенов</button><button data-do="billing">Купить пакет ↗</button></div>
-<div class="row"><button data-do="logs">Журнал ↗</button><button data-do="refresh">Обновить</button><button data-do="logout">Выйти</button></div>
-<p class="hint" id="details"></p>
-</section>
-<section id="offline" hidden><h1>Проверим доступ</h1><button data-do="refresh">Повторить</button><button data-do="forget">Забыть вход на этом ПК</button></section>
-<div role="status" id="message"></div>
-</main>
-<footer><button data-do="keys">Ключи в кабинете ↗</button><button data-do="releases">Обновления ↗</button></footer>
-</body></html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Tokens Code</title>
+    <link rel="stylesheet" href="account.css" />
+    <script defer src="account.js"></script>
+  </head>
+  <body>
+    <header>
+      <svg viewBox="0 0 42 42" aria-hidden="true">
+        <rect width="42" height="42" rx="12" fill="#adffcb" />
+        <path
+          d="M17 11 7 21l10 10M25 11l10 10-10 10"
+          fill="none"
+          stroke="#12292a"
+          stroke-width="4"
+        /></svg
+      >Tokens Code <small>Windows</small>
+    </header>
+    <main>
+      <section id="welcome">
+        <span class="tag">Личный кабинет</span>
+        <h1>Войдите в своё<br />рабочее пространство</h1>
+        <p>
+          Для входа понадобится аккаунт Tokens. Если вам выдали корпоративный доступ, используйте
+          его.
+        </p>
+        <button data-do="login" class="primary">Войти через браузер <i>↗</i></button>
+        <button data-do="register">Создать аккаунт <i>↗</i></button>
+        <p class="hint">
+          При первом подключении начислим 12 000 тестовых токенов. Генерация в тариф пока не входит.
+        </p>
+      </section>
+      <section id="pending" hidden>
+        <span class="tag">Вход в браузере</span>
+        <h1>Подтвердите вход</h1>
+        <p>
+          Введите этот код на сайте Tokens после входа или регистрации. Вернитесь сюда, когда
+          подтвердите подключение.
+        </p>
+        <strong id="code"></strong>
+        <p id="timer"></p>
+        <button data-do="connect" class="primary">Открыть страницу ещё раз <i>↗</i></button>
+        <button data-do="cancel">Отменить</button>
+      </section>
+      <section id="profile" hidden>
+        <span class="tag" id="company"></span>
+        <h1 id="name"></h1>
+        <div class="card">
+          <span>Тестовый баланс</span>
+          <b id="balance"></b>
+          <div id="remaining"></div>
+        </div>
+        <button data-do="open" class="primary" id="open">Открыть редактор <i>→</i></button>
+        <div class="row">
+          <button data-do="test">Тест · 1 200 токенов</button
+          ><button data-do="billing">Купить пакет ↗</button>
+        </div>
+        <div class="row">
+          <button data-do="logs">Журнал ↗</button><button data-do="refresh">Обновить</button
+          ><button data-do="logout">Выйти</button>
+        </div>
+        <p class="hint" id="details"></p>
+      </section>
+      <section id="offline" hidden>
+        <h1>Проверим доступ</h1>
+        <button data-do="refresh">Повторить</button
+        ><button data-do="forget">Забыть вход на этом ПК</button>
+      </section>
+      <div role="status" id="message"></div>
+    </main>
+    <footer>
+      <button data-do="keys">Ключи в кабинете ↗</button
+      ><button data-do="releases">Обновления ↗</button>
+    </footer>
+  </body>
+</html>

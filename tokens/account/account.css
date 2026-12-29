@@ -1,28 +1,164 @@
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;padding:30px 34px 18px;font:15px/1.5 "Segoe UI",sans-serif;background:radial-gradient(ellipse at 90% 5%,#193732,transparent 55%),#0b1718;color:#f4fffa;min-height:100vh;display:flex;flex-direction:column}
-header,footer,.row{display:flex;align-items:center;gap:10px}
-header{font-weight:680;letter-spacing:-.6px;font-size:21px}
-svg{width:37px}
-small,.hint,footer button,#details{font-size:13px;font-weight:400;letter-spacing:0;color:#9eb5b3}
-small{margin-left:auto}
-main{flex:1;display:grid;align-content:center;padding:22px 0}
-h1{font-size:clamp(24px,6.6vw,33px);letter-spacing:-1px;line-height:1.13;font-weight:600;overflow-wrap:anywhere;margin:14px 0 20px}
-p{color:#c4d7d4;margin:0 0 22px}
-.hint{margin:15px 0 0}
-.tag{color:#adffcb;font-size:13px;letter-spacing:.7px;font-weight:600;overflow-wrap:anywhere}
-button{color:inherit;background:#203333;border:1px solid #ffffff0f;border-radius:12px;width:100%;margin-top:8px;cursor:pointer;font:600 14px "Segoe UI",sans-serif;padding:13px 10px}
-button:focus-visible{outline:2px solid #acebef;outline-offset:2px}
-button:hover{filter:brightness(1.16)}
-button:disabled{opacity:.55;cursor:progress}
-.primary{background:#adffcb;color:#102728}
-i{float:right;font-style:normal;padding-right:6px}
-.row{gap:7px}.row button{flex:1;white-space:nowrap;font-size:13px}
-footer{justify-content:space-between;border-top:1px solid #294040;padding-top:8px}
-footer button{border:0;background:none;width:auto;padding:6px 0}
-.card,strong{display:block;background:#152b2a;padding:15px 20px;border:1px solid #2a4842;border-radius:16px;margin:12px 0}
-.card span,#remaining{font-size:13px;color:#b1ccbf}
-.card b{font-size:27px;font-weight:550;display:block;margin:3px 0}
-strong{font:600 36px Consolas,monospace;text-align:center;letter-spacing:4px;color:#adffcb;padding:30px 4px}
-#timer{text-align:center;font-size:13px}
-#message{font-size:13px;color:#ffe7ab;min-height:20px;margin-top:12px}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  padding: 30px 34px 18px;
+  font:
+    15px/1.5 "Segoe UI",
+    sans-serif;
+  background: radial-gradient(ellipse at 90% 5%, #193732, transparent 55%), #0b1718;
+  color: #f4fffa;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+header,
+footer,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  font-weight: 680;
+  letter-spacing: -0.6px;
+  font-size: 21px;
+}
+svg {
+  width: 37px;
+}
+small,
+.hint,
+footer button,
+#details {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #9eb5b3;
+}
+small {
+  margin-left: auto;
+}
+main {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  padding: 22px 0;
+}
+h1 {
+  font-size: clamp(24px, 6.6vw, 33px);
+  letter-spacing: -1px;
+  line-height: 1.13;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  margin: 14px 0 20px;
+}
+p {
+  color: #c4d7d4;
+  margin: 0 0 22px;
+}
+.hint {
+  margin: 15px 0 0;
+}
+.tag {
+  color: #adffcb;
+  font-size: 13px;
+  letter-spacing: 0.7px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+button {
+  color: inherit;
+  background: #203333;
+  border: 1px solid #ffffff0f;
+  border-radius: 12px;
+  width: 100%;
+  margin-top: 8px;
+  cursor: pointer;
+  font:
+    600 14px "Segoe UI",
+    sans-serif;
+  padding: 13px 10px;
+}
+button:focus-visible {
+  outline: 2px solid #acebef;
+  outline-offset: 2px;
+}
+button:hover {
+  filter: brightness(1.16);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.primary {
+  background: #adffcb;
+  color: #102728;
+}
+i {
+  float: right;
+  font-style: normal;
+  padding-right: 6px;
+}
+.row {
+  gap: 7px;
+}
+.row button {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 13px;
+}
+footer {
+  justify-content: space-between;
+  border-top: 1px solid #294040;
+  padding-top: 8px;
+}
+footer button {
+  border: 0;
+  background: none;
+  width: auto;
+  padding: 6px 0;
+}
+.card,
+strong {
+  display: block;
+  background: #152b2a;
+  padding: 15px 20px;
+  border: 1px solid #2a4842;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+.card span,
+#remaining {
+  font-size: 13px;
+  color: #b1ccbf;
+}
+.card b {
+  font-size: 27px;
+  font-weight: 550;
+  display: block;
+  margin: 3px 0;
+}
+strong {
+  font:
+    600 36px Consolas,
+    monospace;
+  text-align: center;
+  letter-spacing: 4px;
+  color: #adffcb;
+  padding: 30px 4px;
+}
+#timer {
+  text-align: center;
+  font-size: 13px;
+}
+#message {
+  font-size: 13px;
+  color: #ffe7ab;
+  min-height: 20px;
+  margin-top: 12px;
+}

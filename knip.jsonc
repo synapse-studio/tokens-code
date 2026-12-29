@@ -1,5 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  // The fork retains upstream workflows for analysis without executing them.
+  "github-actions": {
+    "config": [
+      ".github/workflows/*.{yml,yaml}",
+      ".github/upstream-workflows/*.{yml,yaml}",
+      ".github/**/action.{yml,yaml}",
+    ],
+  },
   // Exported types are part of our contracts even before they have consumers.
   "rules": { "types": "off", "nsTypes": "off" },
   // These executables are supplied by the OS or installed separately from npm.
