@@ -1,0 +1,53 @@
+name: Tokens Code Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['tokens/**', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    env:
+      T3CODE_TELEMETRY_CHANNEL: dev
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Fetch this commit without vendored docs
+        shell: bash
+        run: |
+          git init .
+          git config core.longpaths true
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git -c checkout.workers=0 checkout --detach FETCH_HEAD
+      - name: Install pinned upstream dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+      - name: Prepare Tokens Code
+        run: |
+          node --check tokens/account/auth.cjs
+          node --check tokens/account/account.js
+          node scripts/update-release-package-versions.ts (Get-Content tokens/VERSION -Raw).Trim()
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./tokens/prepare.ps1
+      - name: Compile desktop, server and web
+        run: vp run build:desktop:bundle
+      - name: Build Windows installer
+        run: |
+          ./tokens/stage.ps1
+          vp run dist:desktop:artifact --platform win --target nsis --arch x64 --build-version (Get-Content tokens/VERSION -Raw).Trim() --skip-build --verbose
+      - name: Check installer
+        run: |
+          $file = Get-Item release/Tokens-Code-*-x64.exe
+          if ($file.Length -lt 100000000) {throw "Missing Windows build"}
+          Get-FileHash $file.FullName | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tokens-windows-x64
+          path: release/Tokens-Code-*-x64.exe
+          compression-level: 0
+          if-no-files-found: error
