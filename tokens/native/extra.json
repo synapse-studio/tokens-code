@@ -1,0 +1,9 @@
+{
+  "appVariant": "production",
+  "eas": {
+    "projectId": "cd02da58-1190-4fe0-bbb2-fefe902d051c",
+    "observe": {
+      "endpointUrl": "https://observe.invalid"
+    }
+  }
+}

@@ -14,10 +14,35 @@ $name="Tokens-Code-$version-android.apk"
 $apk=Join-Path $Out $name
 if(Test-Path -LiteralPath $apk){throw 'Build in a new directory to preserve the previous APK'}
 zipalign.exe -c -P 16 4 $Unsigned
+$work = Join-Path ([IO.Path]::GetTempPath()) ("tokens-android-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Path $work | Out-Null
+$staged=Join-Path $work 'configured.apk'
+$aligned=Join-Path $work 'aligned.apk'
 try {
+ # The native Expo Observe module reads the project identifier before JS starts.
+ # Keep the fork's local ID and reserved .invalid endpoint. Drop unrelated iOS extension metadata.
+ Copy-Item -LiteralPath $Unsigned -Destination $staged
+ $zip=[IO.Compression.ZipFile]::Open($staged,[IO.Compression.ZipArchiveMode]::Update)
+ try {
+   $entry=$zip.GetEntry('assets/app.config')
+   $reader=[IO.StreamReader]::new($entry.Open())
+   try { $cfg=$reader.ReadToEnd() | ConvertFrom-Json -AsHashtable } finally {$reader.Dispose()}
+   if ($cfg.android.package -ne 'studio.synapse.tokenscode' -or $cfg.updates.enabled -ne $false) {throw 'Check native configuration'}
+   $cfg.extra=Get-Content "$PSScriptRoot\extra.json" -Raw | ConvertFrom-Json -AsHashtable
+   if ($cfg.extra.eas.observe.endpointUrl -ne 'https://observe.invalid' -or !$cfg.extra.eas.projectId) {throw 'Check offline diagnostics configuration'}
+   $bytes=[Text.Encoding]::UTF8.GetBytes(($cfg|ConvertTo-Json -Depth 80 -Compress))
+   $stream=$entry.Open()
+   try {$stream.SetLength(0); $stream.Write($bytes,0,$bytes.Length)} finally {$stream.Dispose()}
+ } finally {$zip.Dispose()}
+ zipalign.exe -P 16 4 $staged $aligned
+ zipalign.exe -c -P 16 4 $aligned
  $env:TOKENS_SIGN_PASS=[Net.NetworkCredential]::new('',(Get-Content $pass | ConvertTo-SecureString)).Password
- apksigner.bat sign --ks $store --ks-pass env:TOKENS_SIGN_PASS --ks-key-alias tokens --out $apk $Unsigned
-} finally {Remove-Item Env:TOKENS_SIGN_PASS -ErrorAction SilentlyContinue}
+ apksigner.bat sign --ks $store --ks-pass env:TOKENS_SIGN_PASS --ks-key-alias tokens --out $apk $aligned
+} finally {
+ Remove-Item Env:TOKENS_SIGN_PASS -ErrorAction SilentlyContinue
+ foreach($temp in $staged,$aligned){if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp}}
+ if(Test-Path -LiteralPath $work){Remove-Item -LiteralPath $work}
+}
 $verify=apksigner.bat verify --verbose --print-certs $apk
 if(!($verify -match "certificate SHA-256 digest: $expectedCert$")){throw 'Wrong signing certificate'}
 $verify | Select-String 'Verifies|certificate SHA-256|scheme \(APK'

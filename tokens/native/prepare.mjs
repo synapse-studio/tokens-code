@@ -71,7 +71,7 @@ patch(
       ",",
     " allowBackup:false,googleServicesFile:undefined,intentFilters:[],",
     ' adaptiveIcon:{foregroundImage:icon,backgroundColor:"#0b1718"}},',
-    ' extra:{appVariant:"production"},',
+    " extra:" + read(NodePath.join(here, "extra.json")).trim() + ",",
     "};",
   ].join("\n"),
 );
