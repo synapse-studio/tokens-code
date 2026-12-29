@@ -25,17 +25,20 @@ jobs:
           sparse-checkout: |
             /*
             !/.repos/
+      - name: Use the runner's Android JDK
+        run: |
+          test -x "$JAVA_HOME_17_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: tokens-android-17-${{ hashFiles('apps/mobile/package.json') }}
       - uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts...
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-          cache-dependency-path: |
-            apps/mobile/package.json
-            apps/mobile/modules/**/build.gradle
       - name: Prepare Tokens Android
         run: |
           node tokens/native/prepare.mjs
@@ -44,7 +47,7 @@ jobs:
           cd android
           sed -i '/signingConfig signingConfigs.debug/d' app/build.gradle
           grep -q 'studio.synapse.tokenscode' app/build.gradle
-          grep -q '1002000' app/build.gradle
+          grep -q 'versionCode 100[0-9]\{4\}' app/build.gradle
           df -h .
       - name: Compile native client
         working-directory: apps/mobile/android
